@@ -1,4 +1,4 @@
-const vcf = 1.405; // prettier-ignore
+const vcf = 1.406; // prettier-ignore
 const cf_LSKEY_savedFormations = `scSavedFormations`;
 const cf_LSKEY_savedFamiliars = `scSavedFamiliars`;
 const cf_LSKEY_importSortMode = `scImportSortMode`;
@@ -428,8 +428,10 @@ function cf_renderImportGameSelector() {
 		txt += `<div class="cf_optgroup-label" data-search="${groupLabel.toLowerCase()}" style="font-weight:bold;padding:4px 8px;cursor:default">${cf_escapeHtml(groupLabel)}</div>`;
 
 		for (const form of sorted) {
+			const hasFeats = cf_hasFeats(form);
 			const name =
-				cf_escapeHtml(form.name) + cf_getExtrasText(form.favorite, form.feats);
+				cf_escapeHtml(form.name) +
+				cf_getExtrasText(form.favorite, hasFeats);
 			txt +=
 				`<div class="cf_option" data-value="${form.id}" data-search="${name.toLowerCase()}" style="padding:4px 8px;cursor:pointer;">` +
 				name +
@@ -607,8 +609,10 @@ function cf_renderImportLocalSelector(id) {
 			currentGroup = groupLabel;
 			txt += `<div class="cf_optgroup-label" data-search="${groupLabel.toLowerCase()}" style="font-weight:bold;padding:4px 8px;cursor:default">${cf_escapeHtml(groupLabel)}</div>`;
 		}
+		const hasFeats = cf_hasFeats(save);
 		const name =
-			cf_escapeHtml(save.name) + cf_getExtrasText(save?.favorite ?? 0, save?.feats ?? new Map());
+			cf_escapeHtml(save.name) +
+			cf_getExtrasText(save?.favorite ?? 0, hasFeats);
 		txt +=
 			`<div class="cf_option" data-value="${index}" data-search="${name.toLowerCase()}" style="padding:4px 8px;cursor:pointer;">` +
 			name +
@@ -3348,6 +3352,8 @@ function cf_removeFeat(heroId, slotIndex) {
 	if (!feats) return;
 
 	feats[slotIndex] = null;
+	if (feats.every((feat) => feat === null))
+		cf_builderState.feats.delete(heroId);
 
 	cf_markDirtyAndUpdate(cf_UI.FORMATION | cf_UI.FEATS, {heroId});
 }
@@ -3762,13 +3768,7 @@ function cf_markDirtyAndUpdate(flags, context) {
 }
 
 function cf_convertFormationSaveToBuilderState(save) {
-	let hasFeats = false;
-	for (const key of save.feats.keys()) {
-		if (save.feats.get(key).length > 0) {
-			hasFeats = true;
-			break;
-		}
-	}
+	let hasFeats = cf_hasFeats(save);
 
 	return {
 		formationId: save.id,
@@ -4024,13 +4024,12 @@ function cf_buildPatronSuffix(patronId) {
 	return ``;
 }
 
-function cf_getExtrasText(fav, feats) {
-	if (fav === 0 && feats.size === 0)
-		return ``;
+function cf_getExtrasText(fav, hasFeats) {
+	if (fav === 0 && !hasFeats) return ``;
 	let txt = ``;
 	if (fav > 0) txt += `Fav: ${fav}`;
-	if (fav > 0 && feats.size > 0) txt += ` / `;
-	if (feats.size > 0) txt += `Has Feats`;
+	if (fav > 0 && hasFeats) txt += ` / `;
+	if (hasFeats) txt += `Has Feats`;
 	return ` (${txt})`;
 }
 
@@ -4040,6 +4039,15 @@ function cf_migrateIriSort() {
 
 	cf_updateImportSelect(`alpha`);
 	f_removeSiteFlag(`iri_sort`);
+}
+
+function cf_hasFeats(state) {
+	if (!state || !state?.feats || !(state.feats instanceof Map)) return false;
+	for (const [id, fts] of state.feats.entries())
+		if (fts.every((f) => f == null)) state.feats.delete(id);
+	for (const [, fts] of state.feats.entries())
+		if (fts.length > 0) return true;
+	return false;
 }
 
 // =====================
@@ -4527,6 +4535,7 @@ function cf_ls_addSavedFormation() {
 
 	const state = structuredClone(cf_builderState);
 	state.formationId = -1;
+	if (!state.includeFeats) state.feats.clear();
 	saved.push(state);
 
 	ls_setGlobal_arr(cf_LSKEY_savedFormations, saved);
