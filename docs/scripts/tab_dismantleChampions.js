@@ -1,5 +1,6 @@
-const vdc = 1.100; // prettier-ignore
+const vdc = 1.200; // prettier-ignore
 const dc_LSKEY_hideDismantleOpts = `scHideDismantleOptions`;
+let dc_displayState = null;
 const dc_serverCalls = new Set([
 	"getDismantleData",
 	"getUserDetails",
@@ -69,6 +70,7 @@ function dc_tab() {
 
 async function dc_pullData(dismantleData, userDetails, definitions) {
 	clearTimers(`dc_`);
+	dc_displayState = null;
 	if (!dismantleData || !userDetails || !definitions) {
 		if (isBadUserData()) return;
 		disablePullButtons();
@@ -106,7 +108,14 @@ async function dc_pullData(dismantleData, userDetails, definitions) {
 		}
 		const heroDefs = definitions.hero_defines;
 		const buffDefs = definitions.buff_defines;
-		await dc_displayData(wrapper, redistData, details, heroDefs, buffDefs);
+		dc_displayState = {
+			dismantleData: redistData,
+			details: details,
+			heroDefs: heroDefs,
+			buffDefs: buffDefs,
+			loadedAt: Date.now(),
+		};
+		await dc_displayData();
 		codeEnablePullButtons();
 	} catch (error) {
 		setWrapperFormat(wrapper, 0);
@@ -114,13 +123,11 @@ async function dc_pullData(dismantleData, userDetails, definitions) {
 	}
 }
 
-async function dc_displayData(
-	wrapper,
-	dismantleData,
-	details,
-	heroDefs,
-	buffDefs,
-) {
+async function dc_displayData() {
+	if (dc_displayState == null) return;
+	const wrapper = document.getElementById(`dismantleWrapper`);
+	const {dismantleData, details, heroDefs, buffDefs, loadedAt} =
+		dc_displayState;
 	if (details == null || heroDefs == null) {
 		wrapper.innerHTML = `Error.`;
 		return;
@@ -180,7 +187,10 @@ async function dc_displayData(
 	const dismantleTimers = {};
 	for (let type of types) {
 		const dismantle = redists[type];
-		const time = Number(dismantle.time) * 1000;
+		const time = Math.max(
+			0,
+			Number(dismantle.time) * 1000 - (Date.now() - loadedAt),
+		);
 		const champs = dismantle.champs;
 		let addedHeader = false;
 		for (let champId in champs) {
@@ -386,14 +396,16 @@ function dc_toggleDismantleHideOptions(ele) {
 	const hideOption = ele.dataset.type;
 	if (!ls_has(dc_LSKEY_hideDismantleOpts)) {
 		dc_setDismantleHideOptions([hideOption]);
-		return;
+	} else {
+		const checked = ele.checked;
+		const hideOptions = dc_getDismantleHideOptions();
+		if (checked && !hideOptions.includes(hideOption))
+			hideOptions.push(hideOption);
+		else if (!checked && hideOptions.includes(hideOption))
+			hideOptions.splice(hideOptions.indexOf(hideOption), 1);
+		dc_setDismantleHideOptions(hideOptions);
 	}
-	const checked = ele.checked;
-	const hideOptions = dc_getDismantleHideOptions();
-	if (checked && !hideOptions.includes(hideOption))
-		hideOptions.push(hideOption);
-	else hideOptions.splice(hideOptions.indexOf(hideOption), 1);
-	dc_setDismantleHideOptions(hideOptions);
+	dc_displayData();
 }
 
 function dc_getDismantleHideOptions() {
