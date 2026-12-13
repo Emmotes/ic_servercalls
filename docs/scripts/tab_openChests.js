@@ -1,7 +1,11 @@
-const voc = 1.104; // prettier-ignore
+const voc = 1.200; // prettier-ignore
 const oc_LSKEY_hideChests = `scHideOpenChests`;
 const oc_LSKEY_fidelity = `scOpenChestsSliderFidelity`;
+const oc_brivChests = [174, 175];
+const oc_tatyanaChests = [350, 351];
 const oc_brivPatronChests = ["152", "153", "311"];
+const oc_tatyanaPatronChests = ["153", "311"];
+const oc_allPatronChests = [152, 153, 219, 311, 618];
 const oc_amountUndefined = `<span class="f w100 p5" style="padding-left:10%">Unknown error. Amount to open is undefined.</span>`;
 const oc_serverCalls = new Set(["getUserDetails", "getDefinitions"]);
 const oc_definitionsFilters = new Set(["chest_type_defines"]);
@@ -30,8 +34,16 @@ function oc_tab() {
 									<label for="openChestsHideBriv">Hide All Briv Gear Chests</label>
 								</span>
 								<span class="f fr falc">
+									<input type="checkbox" id="openChestsHideTatyana" data-ids="[350,351]" onclick="oc_toggleHideOpenChests()">
+									<label for="openChestsHideTatyana">Hide All Tatyana Gear Chests</label>
+								</span>
+								<span class="f fr falc">
 									<input type="checkbox" id="openChestsHideModron" data-ids="[230]" onclick="oc_toggleHideOpenChests()">
 									<label for="openChestsHideModron">Hide Modron Component Chests</label>
+								</span>
+								<span class="f fr falc">
+									<input type="checkbox" id="openChestsHidePatron" data-ids="${JSON.stringify(oc_allPatronChests)}" onclick="oc_toggleHideOpenChests()">
+									<label for="openChestsHidePatron" id="hidePatronsLabel">Hide Patron Chests</label>
 								</span>
 								<span class="f fr falc">
 									<input type="checkbox" id="openChestsHideElectrum" data-ids="[282]" onclick="oc_toggleHideOpenChests()">
@@ -172,18 +184,21 @@ async function oc_displayOpenChestsData(wrapper) {
 				chest.hc_name_plural,
 				chest.hero_ids == null ? [] : chest.hero_ids,
 			];
-	if (hiddenChestIds.includes(174) || hiddenChestIds.includes(175)) {
-		for (let i = chestIds.length - 1; i >= 0; i--)
-			if (chestNames[`${chestIds[i]}`][4].includes(58))
-				chestIds.splice(chestIds.indexOf(chestIds[i]), 1);
-		chestIds = chestIds.filter((e) => !oc_brivPatronChests.includes(e));
-		for (let i = chestPackIds.length - 1; i >= 0; i--)
-			if (chestNames[`${chestPackIds[i]}`][4].includes(58))
-				chestPackIds.splice(chestPackIds.indexOf(chestPackIds[i]), 1);
-		chestPackIds = chestPackIds.filter(
-			(e) => !oc_brivPatronChests.includes(e),
+
+	for (const arr of [
+		[58, oc_brivChests, oc_brivPatronChests],
+		[97, oc_tatyanaChests, oc_tatyanaPatronChests],
+	])
+		oc_filterOutHiddenChests(
+			arr[0],
+			arr[1],
+			arr[2],
+			hiddenChestIds,
+			chestIds,
+			chestNames,
+			chestPackIds,
 		);
-	}
+
 	if (chestIds.length === 0) {
 		openChestsOpener.innerHTML = `<span class="f w100 p5" style="padding-left:10%">You don't have any unhidden chests to open.</span>`;
 		return;
@@ -386,6 +401,32 @@ async function oc_openChests(id) {
 		openChestsButton.style.visibility = `hidden`;
 }
 
+function oc_filterOutHiddenChests(
+	champId,
+	champChestIds,
+	champPatronChestIds,
+	hiddenChestIds,
+	chestIds,
+	chestNames,
+	chestPackIds,
+) {
+	if (hiddenChestIds.some((id) => champChestIds.includes(id))) {
+		for (let i = chestIds.length - 1; i >= 0; i--)
+			if (
+				chestNames[`${chestIds[i]}`][4].includes(champId) ||
+				champPatronChestIds.includes(chestIds[i])
+			)
+				chestIds.splice(chestIds.indexOf(chestIds[i]), 1);
+
+		for (let i = chestPackIds.length - 1; i >= 0; i--)
+			if (
+				chestNames[`${chestPackIds[i]}`][4].includes(champId) ||
+				champPatronChestIds.includes(chestPackIds[i])
+			)
+				chestPackIds.splice(chestPackIds.indexOf(chestPackIds[i]), 1);
+	}
+}
+
 async function oc_openChestPack(id, packId, amount) {
 	if (amount == null) {
 		txt += oc_amountUndefined;
@@ -496,7 +537,7 @@ function oc_updateElectrumUI(isForced) {
 	}
 	if (elecLabel)
 		elecLabel.textContent =
-			"Hide Electrum Chests" + (isForced ? " (Forced by Briv)" : "");
+			"Hide Electrum Chests" + (isForced ? " (Forced)" : "");
 }
 
 function oc_toggleHideOpenChests() {
@@ -506,15 +547,14 @@ function oc_toggleHideOpenChests() {
 	))
 		if (ele.checked) chestIds.push(...JSON.parse(ele.dataset.ids));
 
-	const brivIds = [174, 175];
 	const electrumId = 282;
-	const isForced = brivIds.some((id) => chestIds.includes(id));
-	if (isForced) {
-		if (!chestIds.includes(electrumId)) {
-			chestIds.push(electrumId);
-			const elecEle = document.getElementById("openChestsHideElectrum");
-			if (elecEle) elecEle.checked = true;
-		}
+	const isForced =
+		oc_brivChests.some((id) => chestIds.includes(id)) ||
+		oc_tatyanaChests.some((id) => chestIds.includes(id));
+	if (isForced && !chestIds.includes(electrumId)) {
+		chestIds.push(electrumId);
+		const elecEle = document.getElementById("openChestsHideElectrum");
+		if (elecEle) elecEle.checked = true;
 	}
 
 	oc_saveHiddenChestIds(chestIds);
