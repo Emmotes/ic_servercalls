@@ -1,4 +1,4 @@
-const voc = 1.200; // prettier-ignore
+const voc = 1.201; // prettier-ignore
 const oc_LSKEY_hideChests = `scHideOpenChests`;
 const oc_LSKEY_fidelity = `scOpenChestsSliderFidelity`;
 const oc_brivChests = [174, 175];
@@ -86,9 +86,7 @@ function oc_tab() {
 							<span id="openChestsPullButtonDisabled" style="font-size:0.9em" hidden>&nbsp;</span>
 						</span>
 					</span>
-					<span class="f fr w100 p5">
-						&nbsp;<br>&nbsp;<br>&nbsp;
-					</span>
+					<span class="f fr w100 p5" style="height:90px">&nbsp;</span>
 					<span class="f falc fje mr2" style="flex-direction:column" id="openChestsWrapper">
 						&nbsp;
 					</span>
