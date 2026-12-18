@@ -1,4 +1,4 @@
-const vdf = 2.003; // prettier-ignore
+const vdf = 2.100; // prettier-ignore
 const df_serverCalls = new Set(["getFormationSaves"]);
 let df_formsState = null;
 
@@ -84,6 +84,8 @@ function df_buildMaps(saves) {
 		return;
 	}
 
+	const campData = df_buildCampaigns(saves.formation_objects);
+
 	const map = new Map();
 	for (const key in saves.all_saves) {
 		const campaignId = Number(key);
@@ -94,7 +96,9 @@ function df_buildMaps(saves) {
 
 		const patronId = Number(formObj?.patron_id ?? 0);
 		const campaignName =
-			c_campaignIds.get(campaignId) ?? formObj?.campaign_name;
+			campData?.get(campaignId).name ??
+			c_campaignIds?.get(campaignId) ??
+			formObj?.campaign_name;
 		if (!campaignName) continue;
 
 		const patronName =
@@ -134,6 +138,44 @@ function df_buildMaps(saves) {
 	}
 
 	df_formsState = map;
+}
+
+function df_buildCampaigns(formationObjects) {
+	const campaigns = new Map();
+
+	for (const key of Object.keys(formationObjects)) {
+		const actualId = Number(key ?? 0);
+		if (actualId <= 0) continue;
+
+		const obj = formationObjects[key];
+		const isEvent = Boolean(obj?.is_event_campaign);
+
+		const baseId = Number(obj?.campaign_id ?? 0);
+		if (baseId <= 0) continue;
+
+		let name = obj?.campaign_name;
+		if (!name) continue;
+
+		if (!isEvent && !c_campaignIds.has(baseId)) {
+			console.warn(
+				`Skipping spoiler campaign ${name} with unknown baseId ${baseId}.`,
+			);
+			continue;
+		}
+
+		if (actualId === 23) name = "Split the Party";
+		else if (actualId === 26) name = "Mad God";
+
+		// Skip tutorials
+		const gameChangeData = obj?.game_change_data;
+		if (Array.isArray(gameChangeData))
+			if (gameChangeData.some((gc) => gc?.type === "is_tutorial"))
+				continue;
+
+		// byActualId
+		campaigns.set(actualId, name);
+	}
+	return campaigns;
 }
 
 async function df_displayFormationSaves(wrapper) {
