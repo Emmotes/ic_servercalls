@@ -1,4 +1,4 @@
-const vdf = 2.100; // prettier-ignore
+const vdf = 2.101; // prettier-ignore
 const df_serverCalls = new Set(["getFormationSaves"]);
 let df_formsState = null;
 
@@ -96,7 +96,7 @@ function df_buildMaps(saves) {
 
 		const patronId = Number(formObj?.patron_id ?? 0);
 		const campaignName =
-			campData?.get(campaignId).name ??
+			campData?.get(campaignId) ??
 			c_campaignIds?.get(campaignId) ??
 			formObj?.campaign_name;
 		if (!campaignName) continue;
